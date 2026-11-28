@@ -13,7 +13,9 @@ import type { ProgressTone } from './ProgressBar';
 
 interface TaskProgressCardProps {
   task: WorkspaceTask;
+  isSelected?: boolean;
   isMutating?: boolean;
+  onSelectTask?: (taskId: string) => void;
   onCancelTask?: (taskId: string) => void;
   onRetryTask?: (taskId: string) => void;
 }
@@ -38,7 +40,9 @@ const TASK_TONES: Record<TaskStatus, ProgressTone> = {
 
 export const TaskProgressCard: FC<TaskProgressCardProps> = ({
   task,
+  isSelected = false,
   isMutating = false,
+  onSelectTask,
   onCancelTask,
   onRetryTask,
 }) => {
@@ -52,7 +56,10 @@ export const TaskProgressCard: FC<TaskProgressCardProps> = ({
   const isTerminal = isCompleted || isFailed || isCancelled;
 
   return (
-    <article className="ds-card ds-task-card">
+    <article
+      className={`ds-card ds-task-card ${isSelected ? 'is-selected' : ''}`}
+      onClick={onSelectTask ? () => onSelectTask(task.id) : undefined}
+    >
       <div className="ds-task-top">
         <div className="ds-task-title-wrap">
           <h3 className="ds-task-title">{task.title}</h3>
@@ -99,7 +106,10 @@ export const TaskProgressCard: FC<TaskProgressCardProps> = ({
           <button
             type="button"
             className="ds-task-action-btn"
-            onClick={() => onRetryTask(task.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRetryTask(task.id);
+            }}
             disabled={isMutating}
           >
             <RotateCcw size={12} />
@@ -111,7 +121,10 @@ export const TaskProgressCard: FC<TaskProgressCardProps> = ({
           <button
             type="button"
             className="ds-task-action-btn"
-            onClick={() => onCancelTask(task.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onCancelTask(task.id);
+            }}
             disabled={isMutating}
           >
             <XCircle size={12} />

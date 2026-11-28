@@ -113,13 +113,13 @@ export const NewTaskModal: FC<NewTaskModalProps> = ({
           </label>
 
           <label className="ds-field">
-            <span>Task requirement</span>
+            <span>Task requirement (minimum 10 characters)</span>
             <textarea
               rows={3}
-              placeholder="Describe the feature or task to build and test..."
+              placeholder="Describe the feature or task to build and test (min 10 chars)..."
               value={requirement}
               onChange={(e) => setRequirement(e.target.value)}
-              minLength={3}
+              minLength={10}
               required
               autoFocus
             />

@@ -38,8 +38,10 @@ interface DashboardViewProps {
   projectsLoading: boolean;
   projectsError: string | null;
   tasks: WorkspaceTask[];
+  selectedTaskId: string | null;
   tasksLoading: boolean;
   tasksMutating: boolean;
+  isPolling: boolean;
   tasksError: string | null;
   activities: ActivityEvent[];
   onOpenAuth: () => void;
@@ -48,6 +50,7 @@ interface DashboardViewProps {
   onRetryHealth: () => void;
   onRetryProjects: () => void;
   onRetryTasks: () => void;
+  onSelectTask: (taskId: string) => void;
   onDeleteProject: (projectId: string) => void;
   onCancelTask: (taskId: string) => void;
   onRetryTask: (taskId: string) => void;
@@ -65,8 +68,10 @@ export const DashboardView: FC<DashboardViewProps> = ({
   projectsLoading,
   projectsError,
   tasks,
+  selectedTaskId,
   tasksLoading,
   tasksMutating,
+  isPolling,
   tasksError,
   activities,
   onOpenAuth,
@@ -75,6 +80,7 @@ export const DashboardView: FC<DashboardViewProps> = ({
   onRetryHealth,
   onRetryProjects,
   onRetryTasks,
+  onSelectTask,
   onDeleteProject,
   onCancelTask,
   onRetryTask,
@@ -293,7 +299,11 @@ export const DashboardView: FC<DashboardViewProps> = ({
       <section className="ds-section" aria-label="Task Progress">
         <SectionHeader
           title="Task Progress"
-          subtitle="Live task status from /api/v1/tasks (polling; WebSocket unavailable)"
+          subtitle={
+            isPolling
+              ? 'Live task status from /api/v1/tasks (auto-polling every 5s; WebSocket unavailable)'
+              : 'Live task status from /api/v1/tasks (click a task to inspect its events)'
+          }
           icon={ListChecks}
           count={isAuthenticated ? tasks.length : undefined}
           action={
@@ -350,7 +360,9 @@ export const DashboardView: FC<DashboardViewProps> = ({
               <TaskProgressCard
                 key={task.id}
                 task={task}
+                isSelected={task.id === selectedTaskId}
                 isMutating={tasksMutating}
+                onSelectTask={onSelectTask}
                 onCancelTask={onCancelTask}
                 onRetryTask={onRetryTask}
               />

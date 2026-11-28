@@ -183,8 +183,10 @@ function App() {
               projectsLoading={projectsState.isLoading}
               projectsError={projectsState.error}
               tasks={uiTasks}
+              selectedTaskId={tasksState.selectedTaskId}
               tasksLoading={tasksState.isLoading}
               tasksMutating={tasksState.isMutating}
+              isPolling={tasksState.isPolling}
               tasksError={tasksState.error}
               activities={uiActivities}
               onOpenAuth={() => setIsAuthOpen(true)}
@@ -193,6 +195,7 @@ function App() {
               onRetryHealth={() => void healthState.refresh()}
               onRetryProjects={() => void projectsState.refresh()}
               onRetryTasks={() => void tasksState.refresh()}
+              onSelectTask={tasksState.selectTask}
               onDeleteProject={(id) => void handleDeleteProject(id)}
               onCancelTask={(id) => void tasksState.cancelTask(id)}
               onRetryTask={(id) => void tasksState.retryTask(id)}
