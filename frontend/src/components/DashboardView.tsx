@@ -51,6 +51,7 @@ interface DashboardViewProps {
   onRetryProjects: () => void;
   onRetryTasks: () => void;
   onSelectTask: (taskId: string) => void;
+  onEditProject: (project: Project) => void;
   onDeleteProject: (projectId: string) => void;
   onCancelTask: (taskId: string) => void;
   onRetryTask: (taskId: string) => void;
@@ -81,6 +82,7 @@ export const DashboardView: FC<DashboardViewProps> = ({
   onRetryProjects,
   onRetryTasks,
   onSelectTask,
+  onEditProject,
   onDeleteProject,
   onCancelTask,
   onRetryTask,
@@ -289,6 +291,7 @@ export const DashboardView: FC<DashboardViewProps> = ({
                 key={project.id}
                 project={project}
                 onSelect={() => onNavigate('projects')}
+                onEdit={onEditProject}
                 onDelete={onDeleteProject}
               />
             ))}

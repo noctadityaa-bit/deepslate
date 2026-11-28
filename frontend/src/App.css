@@ -1742,3 +1742,9 @@
   border-color: rgba(139, 92, 246, 0.55);
   box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.25);
 }
+
+.ds-project-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -1,11 +1,12 @@
 import type { FC } from 'react';
-import { Clock, FolderGit2, ListChecks, Trash2 } from 'lucide-react';
+import { Clock, FolderGit2, ListChecks, Pencil, Trash2 } from 'lucide-react';
 import type { Project, ProjectStatus } from '../types/dashboard';
 import { ProgressBar } from './ProgressBar';
 
 interface ProjectCardProps {
   project: Project;
   onSelect?: (project: Project) => void;
+  onEdit?: (project: Project) => void;
   onDelete?: (projectId: string) => void;
 }
 
@@ -19,6 +20,7 @@ const STATUS_LABELS: Record<ProjectStatus, string> = {
 export const ProjectCard: FC<ProjectCardProps> = ({
   project,
   onSelect,
+  onEdit,
   onDelete,
 }) => {
   const completionPct =
@@ -80,19 +82,37 @@ export const ProjectCard: FC<ProjectCardProps> = ({
           </span>
         </div>
 
-        {onDelete && (
-          <button
-            type="button"
-            className="ds-icon-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(project.id);
-            }}
-            title="Delete project"
-            aria-label={`Delete ${project.name}`}
-          >
-            <Trash2 size={14} />
-          </button>
+        {(onEdit || onDelete) && (
+          <div className="ds-project-card-actions">
+            {onEdit && (
+              <button
+                type="button"
+                className="ds-icon-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit(project);
+                }}
+                title="Edit project"
+                aria-label={`Edit ${project.name}`}
+              >
+                <Pencil size={14} />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="ds-icon-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(project.id);
+                }}
+                title="Delete project"
+                aria-label={`Delete ${project.name}`}
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
         )}
       </div>
     </article>

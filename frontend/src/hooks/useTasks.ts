@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiClientError,
   cancelTask as apiCancelTask,
@@ -43,10 +43,15 @@ export function useTasks(isAuthenticated: boolean): UseTasksResult {
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [total, setTotal] = useState(0);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const selectedTaskIdRef = useRef<string | null>(null);
   const [events, setEvents] = useState<TaskEventEnvelope[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    selectedTaskIdRef.current = selectedTaskId;
+  }, [selectedTaskId]);
 
   const hasActiveTasks = useMemo(
     () => tasks.some((t) => !TERMINAL_STATUSES.has(t.status)),
@@ -66,42 +71,53 @@ export function useTasks(isAuthenticated: boolean): UseTasksResult {
     }
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (!isAuthenticated) {
-      setTasks([]);
-      setTotal(0);
-      setSelectedTaskId(null);
-      setEvents([]);
+  const refresh = useCallback(
+    async (silent = false) => {
+      if (!isAuthenticated) {
+        setTasks([]);
+        setTotal(0);
+        setSelectedTaskId(null);
+        selectedTaskIdRef.current = null;
+        setEvents([]);
+        setError(null);
+        return;
+      }
+
+      if (!silent) {
+        setIsLoading(true);
+      }
       setError(null);
-      return;
-    }
+      try {
+        const data = await fetchTasks({ limit: 50, offset: 0 });
+        setTasks(data.items);
+        setTotal(data.total);
 
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await fetchTasks({ limit: 50, offset: 0 });
-      setTasks(data.items);
-      setTotal(data.total);
+        const currentSelected = selectedTaskIdRef.current;
+        const targetId =
+          currentSelected &&
+          data.items.some((t) => t.task_id === currentSelected)
+            ? currentSelected
+            : (data.items[0]?.task_id ?? null);
 
-      const targetId =
-        selectedTaskId && data.items.some((t) => t.task_id === selectedTaskId)
-          ? selectedTaskId
-          : (data.items[0]?.task_id ?? null);
-
-      setSelectedTaskId(targetId);
-      await loadEventsForTask(targetId);
-    } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : 'Failed to load tasks',
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAuthenticated, selectedTaskId, loadEventsForTask]);
+        setSelectedTaskId(targetId);
+        selectedTaskIdRef.current = targetId;
+        await loadEventsForTask(targetId);
+      } catch (err) {
+        setError(
+          err instanceof ApiClientError ? err.message : 'Failed to load tasks',
+        );
+      } finally {
+        if (!silent) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [isAuthenticated, loadEventsForTask],
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void refresh();
+      void refresh(false);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
@@ -110,7 +126,7 @@ export function useTasks(isAuthenticated: boolean): UseTasksResult {
     if (!isAuthenticated || !hasActiveTasks) return;
 
     const intervalId = window.setInterval(() => {
-      void refresh();
+      void refresh(true);
     }, 5000);
 
     return () => window.clearInterval(intervalId);
@@ -119,6 +135,7 @@ export function useTasks(isAuthenticated: boolean): UseTasksResult {
   const selectTask = useCallback(
     (taskId: string) => {
       setSelectedTaskId(taskId);
+      selectedTaskIdRef.current = taskId;
       void loadEventsForTask(taskId);
     },
     [loadEventsForTask],

@@ -14,6 +14,7 @@ interface ProjectsViewProps {
   onRetry: () => void;
   onOpenAuth: () => void;
   onOpenNewProject: () => void;
+  onEditProject: (project: Project) => void;
   onDeleteProject: (projectId: string) => void;
 }
 
@@ -32,6 +33,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({
   onRetry,
   onOpenAuth,
   onOpenNewProject,
+  onEditProject,
   onDeleteProject,
 }) => {
   const [query, setQuery] = useState('');
@@ -160,6 +162,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({
                   <ProjectCard
                     key={project.id}
                     project={project}
+                    onEdit={onEditProject}
                     onDelete={onDeleteProject}
                   />
                 ))}

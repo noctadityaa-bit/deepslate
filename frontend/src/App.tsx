@@ -22,6 +22,7 @@ import {
 import type {
   Agent,
   NavSection,
+  Project,
   WorkspaceSettings,
 } from './types/dashboard';
 import './App.css';
@@ -30,6 +31,7 @@ function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
@@ -74,10 +76,17 @@ function App() {
     [tasksState.events, tasksState.tasks, projectNameById],
   );
 
-  const handleCreateProject = async (payload: {
+  const handleSaveProject = async (payload: {
     name: string;
     description?: string | null;
   }): Promise<boolean> => {
+    if (editingProject) {
+      const updated = await projectsState.updateProject(
+        editingProject.id,
+        payload,
+      );
+      return updated !== null;
+    }
     const created = await projectsState.createProject(payload);
     return created !== null;
   };
@@ -196,6 +205,7 @@ function App() {
               onRetryProjects={() => void projectsState.refresh()}
               onRetryTasks={() => void tasksState.refresh()}
               onSelectTask={tasksState.selectTask}
+              onEditProject={(project) => setEditingProject(project)}
               onDeleteProject={(id) => void handleDeleteProject(id)}
               onCancelTask={(id) => void tasksState.cancelTask(id)}
               onRetryTask={(id) => void tasksState.retryTask(id)}
@@ -212,6 +222,7 @@ function App() {
               onRetry={() => void projectsState.refresh()}
               onOpenAuth={() => setIsAuthOpen(true)}
               onOpenNewProject={() => setIsNewProjectOpen(true)}
+              onEditProject={(project) => setEditingProject(project)}
               onDeleteProject={(id) => void handleDeleteProject(id)}
             />
           )}
@@ -245,11 +256,16 @@ function App() {
       />
 
       <NewProjectModal
-        isOpen={isNewProjectOpen}
+        key={editingProject?.id ?? 'new'}
+        isOpen={isNewProjectOpen || Boolean(editingProject)}
         isSubmitting={projectsState.isMutating}
         error={projectsState.error}
-        onClose={() => setIsNewProjectOpen(false)}
-        onCreate={handleCreateProject}
+        initialProject={editingProject}
+        onClose={() => {
+          setIsNewProjectOpen(false);
+          setEditingProject(null);
+        }}
+        onCreate={handleSaveProject}
       />
 
       <NewTaskModal
