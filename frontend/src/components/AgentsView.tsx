@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { Bot } from 'lucide-react';
+import { AlertTriangle, Bot } from 'lucide-react';
 import type { Agent, AgentStatus } from '../types/dashboard';
 import { AgentCard } from './AgentCard';
 import { SectionHeader } from './SectionHeader';
@@ -34,7 +34,18 @@ export const AgentsView: FC<AgentsViewProps> = ({ agents, onToggleAgent }) => {
             Inspect active agent loops, pause execution, and monitor token usage.
           </p>
         </div>
+        <span className="ds-badge ds-badge-task-queued">
+          Mock Preview — Backend API Unavailable
+        </span>
       </header>
+
+      <div className="ds-unavailable-notice" role="status">
+        <AlertTriangle size={16} />
+        <span>
+          Backend endpoint <code>/api/v1/tasks/&#123;task_id&#125;/agents</code> is not
+          yet implemented. Showing local mock agent data.
+        </span>
+      </div>
 
       <div className="ds-toolbar">
         <div className="ds-filter-pills" role="group" aria-label="Agent status">
@@ -53,7 +64,7 @@ export const AgentsView: FC<AgentsViewProps> = ({ agents, onToggleAgent }) => {
 
       <section className="ds-section">
         <SectionHeader
-          title="Agent Fleet"
+          title="Agent Fleet (Mock)"
           icon={Bot}
           count={filtered.length}
         />

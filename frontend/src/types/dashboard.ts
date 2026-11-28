@@ -16,6 +16,9 @@ export interface Project {
   commitsToday: number;
   tasksCompleted: number;
   tasksTotal: number;
+  isLive?: boolean;
+  workspaceId?: string;
+  createdAt?: string;
 }
 
 export type AgentStatus = 'running' | 'reviewing' | 'idle' | 'paused';
@@ -33,17 +36,29 @@ export interface Agent {
   tokensUsed: string;
 }
 
-export type TaskStatus = 'in_progress' | 'verifying' | 'queued' | 'completed';
+export type TaskStatus =
+  | 'in_progress'
+  | 'verifying'
+  | 'queued'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
 
 export interface WorkspaceTask {
   id: string;
+  projectId?: string;
   title: string;
   projectName: string;
   agentName: string;
   status: TaskStatus;
+  backendStatus?: string;
   stepsCompleted: number;
   totalSteps: number;
   eta: string;
+  errorMessage?: string | null;
+  retryCount?: number;
+  debugCycleCount?: number;
+  isLive?: boolean;
 }
 
 export type ActivityType = 'deploy' | 'agent' | 'commit' | 'security' | 'build';

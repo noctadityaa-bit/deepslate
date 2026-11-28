@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { FolderGit2, Plus, Search } from 'lucide-react';
+import { FolderGit2, Plus, RefreshCw, Search } from 'lucide-react';
 import type { Project, ProjectStatus } from '../types/dashboard';
+import { AsyncState } from './AsyncState';
 import { ProjectCard } from './ProjectCard';
 import { SectionHeader } from './SectionHeader';
 
 interface ProjectsViewProps {
+  isAuthenticated: boolean;
   projects: Project[];
+  isLoading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onOpenAuth: () => void;
   onOpenNewProject: () => void;
+  onDeleteProject: (projectId: string) => void;
 }
 
 const FILTER_OPTIONS: Array<{ label: string; value: 'all' | ProjectStatus }> = [
@@ -18,8 +25,14 @@ const FILTER_OPTIONS: Array<{ label: string; value: 'all' | ProjectStatus }> = [
 ];
 
 export const ProjectsView: FC<ProjectsViewProps> = ({
+  isAuthenticated,
   projects,
+  isLoading,
+  error,
+  onRetry,
+  onOpenAuth,
   onOpenNewProject,
+  onDeleteProject,
 }) => {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all');
@@ -32,7 +45,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({
       !normalized ||
       project.name.toLowerCase().includes(normalized) ||
       project.description.toLowerCase().includes(normalized) ||
-      project.framework.toLowerCase().includes(normalized);
+      project.repository.toLowerCase().includes(normalized);
     return matchesStatus && matchesQuery;
   });
 
@@ -42,63 +55,119 @@ export const ProjectsView: FC<ProjectsViewProps> = ({
         <div>
           <h1 className="ds-page-title">Projects</h1>
           <p className="ds-page-subtitle">
-            Manage indexed repositories, active branches, and attached agents.
+            Manage real backend workspaces from /api/v1/projects.
           </p>
         </div>
-        <button
-          type="button"
-          className="ds-btn ds-btn-primary"
-          onClick={onOpenNewProject}
-        >
-          <Plus size={16} />
-          <span>New Project</span>
-        </button>
+        <div className="ds-welcome-actions">
+          {isAuthenticated && (
+            <>
+              <button
+                type="button"
+                className="ds-btn ds-btn-ghost"
+                onClick={onRetry}
+                disabled={isLoading}
+              >
+                <RefreshCw size={15} />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                className="ds-btn ds-btn-primary"
+                onClick={onOpenNewProject}
+              >
+                <Plus size={16} />
+                <span>New Project</span>
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
-      <div className="ds-toolbar">
-        <div className="ds-search-box">
-          <Search size={15} className="ds-search-icon" />
-          <input
-            type="search"
-            placeholder="Filter projects by name, stack, or description..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Filter projects"
-          />
-        </div>
-
-        <div className="ds-filter-pills" role="group" aria-label="Status filter">
-          {FILTER_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={`ds-filter-pill ${statusFilter === option.value ? 'is-active' : ''}`}
-              onClick={() => setStatusFilter(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <section className="ds-section">
-        <SectionHeader
-          title="Workspaces"
-          icon={FolderGit2}
-          count={filtered.length}
+      {!isAuthenticated ? (
+        <AsyncState
+          variant="unauthenticated"
+          title="Sign in to manage projects"
+          description="Authenticate with JWT to list, create, and delete projects."
+          actionLabel="Sign In / Register"
+          onAction={onOpenAuth}
         />
-        {filtered.length === 0 ? (
-          <div className="ds-empty-state">
-            <p>No projects match your current filter.</p>
+      ) : isLoading ? (
+        <AsyncState
+          variant="loading"
+          title="Loading projects..."
+          description="Fetching projects from /api/v1/projects"
+        />
+      ) : error ? (
+        <AsyncState
+          variant="error"
+          title="Failed to load projects"
+          description={error}
+          onRetry={onRetry}
+        />
+      ) : (
+        <>
+          <div className="ds-toolbar">
+            <div className="ds-search-box">
+              <Search size={15} className="ds-search-icon" />
+              <input
+                type="search"
+                placeholder="Filter projects by name, workspace, or description..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Filter projects"
+              />
+            </div>
+
+            <div className="ds-filter-pills" role="group" aria-label="Status filter">
+              {FILTER_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`ds-filter-pill ${statusFilter === option.value ? 'is-active' : ''}`}
+                  onClick={() => setStatusFilter(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <div className="ds-projects-grid">
-            {filtered.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
-        )}
-      </section>
+
+          <section className="ds-section">
+            <SectionHeader
+              title="Workspaces"
+              icon={FolderGit2}
+              count={filtered.length}
+            />
+            {filtered.length === 0 ? (
+              <AsyncState
+                variant="empty"
+                title={
+                  projects.length === 0
+                    ? 'No projects created yet'
+                    : 'No projects match your filter'
+                }
+                description={
+                  projects.length === 0
+                    ? 'Create your first project workspace to get started.'
+                    : 'Try clearing your search query or status filter.'
+                }
+                actionLabel={projects.length === 0 ? 'New Project' : undefined}
+                onAction={projects.length === 0 ? onOpenNewProject : undefined}
+              />
+            ) : (
+              <div className="ds-projects-grid">
+                {filtered.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    onDelete={onDeleteProject}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 };

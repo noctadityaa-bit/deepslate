@@ -1,17 +1,12 @@
 import type { FC } from 'react';
-import {
-  Bot,
-  Clock,
-  FolderGit2,
-  GitBranch,
-  GitCommitHorizontal,
-} from 'lucide-react';
+import { Clock, FolderGit2, ListChecks, Trash2 } from 'lucide-react';
 import type { Project, ProjectStatus } from '../types/dashboard';
 import { ProgressBar } from './ProgressBar';
 
 interface ProjectCardProps {
   project: Project;
   onSelect?: (project: Project) => void;
+  onDelete?: (projectId: string) => void;
 }
 
 const STATUS_LABELS: Record<ProjectStatus, string> = {
@@ -21,7 +16,11 @@ const STATUS_LABELS: Record<ProjectStatus, string> = {
   archived: 'Archived',
 };
 
-export const ProjectCard: FC<ProjectCardProps> = ({ project, onSelect }) => {
+export const ProjectCard: FC<ProjectCardProps> = ({
+  project,
+  onSelect,
+  onDelete,
+}) => {
   const completionPct =
     project.tasksTotal > 0
       ? Math.round((project.tasksCompleted / project.tasksTotal) * 100)
@@ -52,37 +51,49 @@ export const ProjectCard: FC<ProjectCardProps> = ({ project, onSelect }) => {
 
       <div className="ds-project-tags">
         <span className="ds-chip">{project.framework}</span>
-        <span className="ds-chip ds-chip-mono">
-          <GitBranch size={12} />
-          {project.branch}
-        </span>
+        {project.workspaceId && (
+          <span className="ds-chip ds-chip-mono">
+            ws:{project.workspaceId.slice(0, 8)}
+          </span>
+        )}
       </div>
 
       <ProgressBar
         compact
         value={completionPct}
-        tone={completionPct === 100 ? 'success' : project.accent}
-        label="Task progress"
+        tone={completionPct === 100 && project.tasksTotal > 0 ? 'success' : project.accent}
+        label="Task completion"
         metaText={`${project.tasksCompleted}/${project.tasksTotal} tasks`}
-        ariaLabel={`${project.name} task progress`}
+        ariaLabel={`${project.name} task completion`}
       />
 
       <div className="ds-project-footer">
         <div className="ds-project-metrics">
           <span className="ds-meta-item">
-            <Bot size={13} />
-            {project.activeAgents}{' '}
-            {project.activeAgents === 1 ? 'agent' : 'agents'}
+            <ListChecks size={13} />
+            {project.tasksTotal}{' '}
+            {project.tasksTotal === 1 ? 'task' : 'tasks'}
           </span>
-          <span className="ds-meta-item">
-            <GitCommitHorizontal size={13} />
-            {project.commitsToday} today
+          <span className="ds-meta-item ds-meta-muted">
+            <Clock size={12} />
+            {project.lastUpdated}
           </span>
         </div>
-        <span className="ds-meta-item ds-meta-muted">
-          <Clock size={12} />
-          {project.lastUpdated}
-        </span>
+
+        {onDelete && (
+          <button
+            type="button"
+            className="ds-icon-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(project.id);
+            }}
+            title="Delete project"
+            aria-label={`Delete ${project.name}`}
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
       </div>
     </article>
   );

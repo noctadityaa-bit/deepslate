@@ -1,26 +1,28 @@
-import { useState } from 'react';
-import { Menu, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { LogIn, Menu, Plus } from 'lucide-react';
 import { AgentsView } from './components/AgentsView';
+import { AuthModal } from './components/AuthModal';
 import { DashboardView } from './components/DashboardView';
 import { Logo } from './components/Logo';
 import { NewProjectModal } from './components/NewProjectModal';
+import { NewTaskModal } from './components/NewTaskModal';
 import { ProjectsView } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
+import { INITIAL_AGENTS, INITIAL_SETTINGS } from './data/mockData';
+import { useAuth } from './hooks/useAuth';
+import { useHealth } from './hooks/useHealth';
+import { useProjects } from './hooks/useProjects';
+import { useTasks } from './hooks/useTasks';
 import {
-  INITIAL_ACTIVITIES,
-  INITIAL_AGENTS,
-  INITIAL_PROJECTS,
-  INITIAL_SETTINGS,
-  INITIAL_TASKS,
-} from './data/mockData';
+  mapBackendProjectToUI,
+  mapBackendTaskToUI,
+  mapTaskEventToActivity,
+} from './lib/adapters';
 import type {
-  ActivityEvent,
   Agent,
   NavSection,
-  Project,
   WorkspaceSettings,
-  WorkspaceTask,
 } from './types/dashboard';
 import './App.css';
 
@@ -28,58 +30,75 @@ function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
+  const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
-  const [projects, setProjects] = useState<Project[]>(INITIAL_PROJECTS);
   const [agents, setAgents] = useState<Agent[]>(INITIAL_AGENTS);
-  const [tasks, setTasks] = useState<WorkspaceTask[]>(INITIAL_TASKS);
-  const [activities, setActivities] =
-    useState<ActivityEvent[]>(INITIAL_ACTIVITIES);
   const [settings, setSettings] = useState<WorkspaceSettings>(INITIAL_SETTINGS);
 
-  const activeAgentCount = agents.filter(
-    (agent) => agent.status === 'running' || agent.status === 'reviewing',
-  ).length;
+  const healthState = useHealth();
+  const auth = useAuth();
+  const projectsState = useProjects(auth.isAuthenticated);
+  const tasksState = useTasks(auth.isAuthenticated);
 
-  const handleCreateProject = (
-    draft: Omit<
-      Project,
-      'id' | 'lastUpdated' | 'commitsToday' | 'tasksCompleted' | 'tasksTotal'
-    >,
-  ) => {
-    const newProject: Project = {
-      ...draft,
-      id: `proj-${Date.now()}`,
-      lastUpdated: 'Just now',
-      commitsToday: 0,
-      tasksCompleted: 0,
-      tasksTotal: 3,
-    };
+  const projectNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of projectsState.projects) {
+      map.set(p.id, p.name);
+    }
+    return map;
+  }, [projectsState.projects]);
 
-    const starterTask: WorkspaceTask = {
-      id: `task-${Date.now()}`,
-      title: `Initialize ${newProject.name} workspace index`,
-      projectName: newProject.name,
-      agentName: 'Slate-Architect-01',
-      status: 'in_progress',
-      stepsCompleted: 1,
-      totalSteps: 3,
-      eta: '~4m left',
-    };
+  const uiProjects = useMemo(
+    () =>
+      projectsState.projects.map((p, idx) =>
+        mapBackendProjectToUI(p, tasksState.tasks, idx),
+      ),
+    [projectsState.projects, tasksState.tasks],
+  );
 
-    const newActivity: ActivityEvent = {
-      id: `act-${Date.now()}`,
-      type: 'agent',
-      title: `Created workspace ${newProject.name}`,
-      description: `Initialized ${newProject.framework} repository on branch ${newProject.branch}.`,
-      actor: settings.developerName,
-      projectName: newProject.name,
-      timestamp: 'Just now',
-      status: 'success',
-    };
+  const uiTasks = useMemo(
+    () => tasksState.tasks.map((t) => mapBackendTaskToUI(t, projectNameById)),
+    [tasksState.tasks, projectNameById],
+  );
 
-    setProjects((prev) => [newProject, ...prev]);
-    setTasks((prev) => [starterTask, ...prev]);
-    setActivities((prev) => [newActivity, ...prev]);
+  const uiActivities = useMemo(
+    () =>
+      tasksState.events.map((ev) => {
+        const task = tasksState.tasks.find((t) => t.task_id === ev.task_id);
+        const projName = task
+          ? projectNameById.get(task.project_id) || task.project_id.slice(0, 8)
+          : ev.task_id.slice(0, 8);
+        return mapTaskEventToActivity(ev, projName);
+      }),
+    [tasksState.events, tasksState.tasks, projectNameById],
+  );
+
+  const handleCreateProject = async (payload: {
+    name: string;
+    description?: string | null;
+  }): Promise<boolean> => {
+    const created = await projectsState.createProject(payload);
+    return created !== null;
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    const deleted = await projectsState.deleteProject(projectId);
+    if (deleted) {
+      await tasksState.refresh();
+    }
+  };
+
+  const handleCreateTask = async (
+    projectId: string,
+    payload: { requirement: string; model_preference?: string | null },
+  ): Promise<boolean> => {
+    const created = await tasksState.createTask(projectId, payload);
+    if (created) {
+      await tasksState.refresh();
+      return true;
+    }
+    return false;
   };
 
   const handleToggleAgent = (agentId: string) => {
@@ -97,34 +116,6 @@ function App() {
     );
   };
 
-  const handleAdvanceTask = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((task) => {
-        if (task.id !== taskId) return task;
-        if (task.status === 'completed') {
-          return {
-            ...task,
-            stepsCompleted: 1,
-            status: 'in_progress',
-            eta: '~8m left',
-          };
-        }
-        const nextSteps = Math.min(task.totalSteps, task.stepsCompleted + 1);
-        const isDone = nextSteps >= task.totalSteps;
-        return {
-          ...task,
-          stepsCompleted: nextSteps,
-          status: isDone
-            ? 'completed'
-            : nextSteps === task.totalSteps - 1
-              ? 'verifying'
-              : 'in_progress',
-          eta: isDone ? 'Done' : '~2m left',
-        };
-      }),
-    );
-  };
-
   return (
     <div className="ds-shell">
       <div className="ds-ambient-glow" aria-hidden="true" />
@@ -134,10 +125,16 @@ function App() {
         onSelectSection={setActiveSection}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-        projectCount={projects.length}
-        activeAgentCount={activeAgentCount}
+        projectCount={auth.isAuthenticated ? projectsState.total : null}
         developerName={settings.developerName}
         roleTitle={settings.roleTitle}
+        user={auth.user}
+        health={healthState.health}
+        healthLoading={healthState.isLoading}
+        healthError={healthState.error}
+        onRetryHealth={() => void healthState.refresh()}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onLogout={auth.logout}
       />
 
       <div className="ds-main-column">
@@ -154,35 +151,70 @@ function App() {
             <Logo compact />
             <span className="ds-mobile-brand">DEEPSLATE</span>
           </div>
-          <button
-            type="button"
-            className="ds-btn ds-btn-primary ds-btn-sm"
-            onClick={() => setIsNewProjectOpen(true)}
-          >
-            <Plus size={14} />
-            <span>New</span>
-          </button>
+          {auth.isAuthenticated ? (
+            <button
+              type="button"
+              className="ds-btn ds-btn-primary ds-btn-sm"
+              onClick={() => setIsNewProjectOpen(true)}
+            >
+              <Plus size={14} />
+              <span>New</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="ds-btn ds-btn-primary ds-btn-sm"
+              onClick={() => setIsAuthOpen(true)}
+            >
+              <LogIn size={14} />
+              <span>Sign In</span>
+            </button>
+          )}
         </header>
 
         <main className="ds-main-content">
           {activeSection === 'dashboard' && (
             <DashboardView
               developerName={settings.developerName}
-              projects={projects}
+              user={auth.user}
+              isAuthenticated={auth.isAuthenticated}
+              health={healthState.health}
+              healthLoading={healthState.isLoading}
+              healthError={healthState.error}
+              projects={uiProjects}
+              projectsTotal={projectsState.total}
+              projectsLoading={projectsState.isLoading}
+              projectsError={projectsState.error}
+              tasks={uiTasks}
+              tasksLoading={tasksState.isLoading}
+              tasksMutating={tasksState.isMutating}
+              tasksError={tasksState.error}
+              activities={uiActivities}
               agents={agents}
-              tasks={tasks}
-              activities={activities}
+              onOpenAuth={() => setIsAuthOpen(true)}
               onOpenNewProject={() => setIsNewProjectOpen(true)}
+              onOpenNewTask={() => setIsNewTaskOpen(true)}
+              onRetryHealth={() => void healthState.refresh()}
+              onRetryProjects={() => void projectsState.refresh()}
+              onRetryTasks={() => void tasksState.refresh()}
+              onDeleteProject={(id) => void handleDeleteProject(id)}
+              onCancelTask={(id) => void tasksState.cancelTask(id)}
+              onRetryTask={(id) => void tasksState.retryTask(id)}
               onNavigate={setActiveSection}
               onToggleAgent={handleToggleAgent}
-              onAdvanceTask={handleAdvanceTask}
             />
           )}
 
           {activeSection === 'projects' && (
             <ProjectsView
-              projects={projects}
+              isAuthenticated={auth.isAuthenticated}
+              projects={uiProjects}
+              isLoading={projectsState.isLoading}
+              error={projectsState.error}
+              onRetry={() => void projectsState.refresh()}
+              onOpenAuth={() => setIsAuthOpen(true)}
               onOpenNewProject={() => setIsNewProjectOpen(true)}
+              onDeleteProject={(id) => void handleDeleteProject(id)}
             />
           )}
 
@@ -199,10 +231,31 @@ function App() {
         </main>
       </div>
 
+      <AuthModal
+        isOpen={isAuthOpen}
+        isSubmitting={auth.isSubmitting}
+        error={auth.error}
+        onClose={() => setIsAuthOpen(false)}
+        onClearError={auth.clearError}
+        onLogin={auth.login}
+        onRegister={auth.register}
+      />
+
       <NewProjectModal
         isOpen={isNewProjectOpen}
+        isSubmitting={projectsState.isMutating}
+        error={projectsState.error}
         onClose={() => setIsNewProjectOpen(false)}
         onCreate={handleCreateProject}
+      />
+
+      <NewTaskModal
+        isOpen={isNewTaskOpen}
+        projects={uiProjects}
+        isSubmitting={tasksState.isMutating}
+        error={tasksState.error}
+        onClose={() => setIsNewTaskOpen(false)}
+        onCreate={handleCreateTask}
       />
     </div>
   );

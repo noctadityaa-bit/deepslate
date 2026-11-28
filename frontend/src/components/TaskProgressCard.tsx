@@ -1,10 +1,11 @@
 import type { FC } from 'react';
 import {
+  AlertCircle,
   Bot,
   CheckCircle2,
-  ChevronRight,
   Clock,
   RotateCcw,
+  XCircle,
 } from 'lucide-react';
 import type { TaskStatus, WorkspaceTask } from '../types/dashboard';
 import { ProgressBar } from './ProgressBar';
@@ -12,7 +13,9 @@ import type { ProgressTone } from './ProgressBar';
 
 interface TaskProgressCardProps {
   task: WorkspaceTask;
-  onAdvanceTask: (taskId: string) => void;
+  isMutating?: boolean;
+  onCancelTask?: (taskId: string) => void;
+  onRetryTask?: (taskId: string) => void;
 }
 
 const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
@@ -20,6 +23,8 @@ const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   verifying: 'Verifying',
   queued: 'Queued',
   completed: 'Completed',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
 };
 
 const TASK_TONES: Record<TaskStatus, ProgressTone> = {
@@ -27,17 +32,24 @@ const TASK_TONES: Record<TaskStatus, ProgressTone> = {
   verifying: 'blue',
   queued: 'warning',
   completed: 'success',
+  failed: 'warning',
+  cancelled: 'warning',
 };
 
 export const TaskProgressCard: FC<TaskProgressCardProps> = ({
   task,
-  onAdvanceTask,
+  isMutating = false,
+  onCancelTask,
+  onRetryTask,
 }) => {
   const pct =
     task.totalSteps > 0
       ? Math.round((task.stepsCompleted / task.totalSteps) * 100)
       : 0;
   const isCompleted = task.status === 'completed';
+  const isFailed = task.status === 'failed';
+  const isCancelled = task.status === 'cancelled';
+  const isTerminal = isCompleted || isFailed || isCancelled;
 
   return (
     <article className="ds-card ds-task-card">
@@ -56,20 +68,26 @@ export const TaskProgressCard: FC<TaskProgressCardProps> = ({
         <span className={`ds-badge ds-badge-task-${task.status}`}>
           {isCompleted ? (
             <CheckCircle2 size={12} />
+          ) : isFailed ? (
+            <AlertCircle size={12} />
           ) : (
             <span className="ds-badge-dot" />
           )}
-          {TASK_STATUS_LABELS[task.status]}
+          {task.backendStatus || TASK_STATUS_LABELS[task.status]}
         </span>
       </div>
 
       <ProgressBar
         value={pct}
         tone={TASK_TONES[task.status]}
-        label={`Step ${task.stepsCompleted} of ${task.totalSteps}`}
+        label={`Stage ${task.stepsCompleted} of ${task.totalSteps}`}
         metaText={`${pct}%`}
         ariaLabel={`${task.title} progress`}
       />
+
+      {task.errorMessage && (
+        <p className="ds-task-error-msg">{task.errorMessage}</p>
+      )}
 
       <div className="ds-task-footer">
         <span className="ds-meta-item ds-meta-muted">
@@ -77,23 +95,29 @@ export const TaskProgressCard: FC<TaskProgressCardProps> = ({
           {task.eta}
         </span>
 
-        <button
-          type="button"
-          className="ds-task-action-btn"
-          onClick={() => onAdvanceTask(task.id)}
-        >
-          {isCompleted ? (
-            <>
-              <RotateCcw size={12} />
-              <span>Re-run</span>
-            </>
-          ) : (
-            <>
-              <span>Advance step</span>
-              <ChevronRight size={13} />
-            </>
-          )}
-        </button>
+        {isFailed && onRetryTask && (
+          <button
+            type="button"
+            className="ds-task-action-btn"
+            onClick={() => onRetryTask(task.id)}
+            disabled={isMutating}
+          >
+            <RotateCcw size={12} />
+            <span>Retry</span>
+          </button>
+        )}
+
+        {!isTerminal && onCancelTask && (
+          <button
+            type="button"
+            className="ds-task-action-btn"
+            onClick={() => onCancelTask(task.id)}
+            disabled={isMutating}
+          >
+            <XCircle size={12} />
+            <span>Cancel</span>
+          </button>
+        )}
       </div>
     </article>
   );

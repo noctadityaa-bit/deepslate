@@ -3,10 +3,14 @@ import {
   Bot,
   FolderKanban,
   LayoutDashboard,
+  LogIn,
+  LogOut,
+  RotateCcw,
   Settings,
   Sparkles,
   X,
 } from 'lucide-react';
+import type { HealthData, UserResponse } from '../types/contracts';
 import type { NavSection } from '../types/dashboard';
 import { Logo } from './Logo';
 
@@ -22,10 +26,16 @@ interface SidebarProps {
   onSelectSection: (section: NavSection) => void;
   isOpen: boolean;
   onClose: () => void;
-  projectCount: number;
-  activeAgentCount: number;
+  projectCount: number | null;
   developerName: string;
   roleTitle: string;
+  user: UserResponse | null;
+  health: HealthData | null;
+  healthLoading: boolean;
+  healthError: string | null;
+  onRetryHealth: () => void;
+  onOpenAuth: () => void;
+  onLogout: () => void;
 }
 
 export const Sidebar: FC<SidebarProps> = ({
@@ -34,9 +44,15 @@ export const Sidebar: FC<SidebarProps> = ({
   isOpen,
   onClose,
   projectCount,
-  activeAgentCount,
   developerName,
   roleTitle,
+  user,
+  health,
+  healthLoading,
+  healthError,
+  onRetryHealth,
+  onOpenAuth,
+  onLogout,
 }) => {
   const navItems: NavItemConfig[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -44,13 +60,13 @@ export const Sidebar: FC<SidebarProps> = ({
       id: 'projects',
       label: 'Projects',
       icon: FolderKanban,
-      badge: String(projectCount),
+      badge: projectCount !== null ? String(projectCount) : '—',
     },
     {
       id: 'agents',
       label: 'Agents',
       icon: Bot,
-      badge: String(activeAgentCount),
+      badge: 'Mock',
     },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -59,6 +75,9 @@ export const Sidebar: FC<SidebarProps> = ({
     onSelectSection(section);
     onClose();
   };
+
+  const displayName = user ? user.email.split('@')[0] : developerName;
+  const displayRole = user ? user.email : roleTitle;
 
   return (
     <>
@@ -117,25 +136,70 @@ export const Sidebar: FC<SidebarProps> = ({
         <div className="ds-sidebar-status-card">
           <div className="ds-status-card-header">
             <Sparkles size={14} className="ds-violet-icon" />
-            <span>Runtime Cluster</span>
+            <span>Backend Runtime</span>
           </div>
-          <p className="ds-status-card-desc">
-            Local sandbox &amp; agent mesh healthy. Mock telemetry active.
-          </p>
-          <div className="ds-status-pill">
-            <span className="ds-pulse-dot" />
-            <span>All systems operational</span>
-          </div>
+          {healthLoading ? (
+            <p className="ds-status-card-desc">Checking /api/v1/health...</p>
+          ) : healthError ? (
+            <>
+              <p className="ds-status-card-desc">{healthError}</p>
+              <button
+                type="button"
+                className="ds-task-action-btn"
+                onClick={onRetryHealth}
+              >
+                <RotateCcw size={12} />
+                <span>Retry health check</span>
+              </button>
+            </>
+          ) : health ? (
+            <>
+              <p className="ds-status-card-desc">
+                DB: {health.database} · Docker: {health.docker} · v{health.version}
+              </p>
+              <div className="ds-status-pill">
+                <span className="ds-pulse-dot" />
+                <span>
+                  {health.status === 'ok'
+                    ? 'Backend operational'
+                    : 'Backend degraded'}
+                </span>
+              </div>
+            </>
+          ) : null}
         </div>
 
         <div className="ds-sidebar-profile">
           <div className="ds-avatar" aria-hidden="true">
-            {developerName.slice(0, 2).toUpperCase()}
+            {displayName.slice(0, 2).toUpperCase()}
           </div>
           <div className="ds-profile-meta">
-            <span className="ds-profile-name">{developerName}</span>
-            <span className="ds-profile-role">{roleTitle}</span>
+            <span className="ds-profile-name">{displayName}</span>
+            <span className="ds-profile-role">
+              {user ? displayRole : 'Not signed in'}
+            </span>
           </div>
+          {user ? (
+            <button
+              type="button"
+              className="ds-icon-btn"
+              onClick={onLogout}
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={15} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="ds-icon-btn"
+              onClick={onOpenAuth}
+              title="Sign in"
+              aria-label="Sign in"
+            >
+              <LogIn size={15} />
+            </button>
+          )}
         </div>
       </aside>
     </>

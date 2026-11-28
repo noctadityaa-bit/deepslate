@@ -1,29 +1,27 @@
 import { useEffect, useState } from 'react';
 import type { FC, FormEvent } from 'react';
-import { FolderPlus, X } from 'lucide-react';
-import type { Project } from '../types/dashboard';
+import { FolderPlus, Loader2, X } from 'lucide-react';
 
 interface NewProjectModalProps {
   isOpen: boolean;
+  isSubmitting: boolean;
+  error: string | null;
   onClose: () => void;
-  onCreate: (
-    project: Omit<
-      Project,
-      'id' | 'lastUpdated' | 'commitsToday' | 'tasksCompleted' | 'tasksTotal'
-    >,
-  ) => void;
+  onCreate: (payload: {
+    name: string;
+    description?: string | null;
+  }) => Promise<boolean>;
 }
 
 export const NewProjectModal: FC<NewProjectModalProps> = ({
   isOpen,
+  isSubmitting,
+  error,
   onClose,
   onCreate,
 }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [framework, setFramework] = useState('React + TypeScript');
-  const [branch, setBranch] = useState('main');
-  const [accent, setAccent] = useState<'violet' | 'blue'>('violet');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,31 +36,21 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) return;
 
-    const slug = cleanName.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-    onCreate({
+    const ok = await onCreate({
       name: cleanName,
-      description:
-        description.trim() ||
-        'Newly provisioned DEEPSLATE workspace ready for autonomous agents.',
-      repository: `deepslate/${slug}`,
-      branch: branch.trim() || 'main',
-      framework,
-      status: 'active',
-      activeAgents: 1,
-      accent,
+      description: description.trim() || null,
     });
 
-    setName('');
-    setDescription('');
-    setFramework('React + TypeScript');
-    setBranch('main');
-    setAccent('violet');
-    onClose();
+    if (ok) {
+      setName('');
+      setDescription('');
+      onClose();
+    }
   };
 
   return (
@@ -84,7 +72,7 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
                 Create New Project
               </h2>
               <p className="ds-modal-subtitle">
-                Initialize a local mock workspace in DEEPSLATE
+                Provision a new project workspace on the DEEPSLATE backend
               </p>
             </div>
           </div>
@@ -99,6 +87,12 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
         </div>
 
         <form className="ds-modal-form" onSubmit={handleSubmit}>
+          {error && (
+            <div className="ds-form-error" role="alert">
+              {error}
+            </div>
+          )}
+
           <label className="ds-field">
             <span>Project name</span>
             <input
@@ -106,13 +100,14 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
               placeholder="e.g. deepslate-telemetry"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              maxLength={120}
               required
               autoFocus
             />
           </label>
 
           <label className="ds-field">
-            <span>Description</span>
+            <span>Description (optional)</span>
             <textarea
               rows={3}
               placeholder="Describe what this workspace builds or orchestrates..."
@@ -121,62 +116,22 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
             />
           </label>
 
-          <div className="ds-field-row">
-            <label className="ds-field">
-              <span>Stack</span>
-              <select
-                value={framework}
-                onChange={(e) => setFramework(e.target.value)}
-              >
-                <option value="React + TypeScript">React + TypeScript</option>
-                <option value="Rust + TypeScript">Rust + TypeScript</option>
-                <option value="Python + FastAPI">Python + FastAPI</option>
-                <option value="Go + Docker">Go + Docker</option>
-              </select>
-            </label>
-
-            <label className="ds-field">
-              <span>Default branch</span>
-              <input
-                type="text"
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-              />
-            </label>
-          </div>
-
-          <div className="ds-field">
-            <span>Accent highlight</span>
-            <div className="ds-accent-picker">
-              <button
-                type="button"
-                className={`ds-accent-option ${accent === 'violet' ? 'is-selected' : ''}`}
-                onClick={() => setAccent('violet')}
-              >
-                <span className="ds-swatch ds-swatch-violet" />
-                Violet
-              </button>
-              <button
-                type="button"
-                className={`ds-accent-option ${accent === 'blue' ? 'is-selected' : ''}`}
-                onClick={() => setAccent('blue')}
-              >
-                <span className="ds-swatch ds-swatch-blue" />
-                Blue
-              </button>
-            </div>
-          </div>
-
           <div className="ds-modal-actions">
             <button
               type="button"
               className="ds-btn ds-btn-ghost"
               onClick={onClose}
+              disabled={isSubmitting}
             >
               Cancel
             </button>
-            <button type="submit" className="ds-btn ds-btn-primary">
-              Create Project
+            <button
+              type="submit"
+              className="ds-btn ds-btn-primary"
+              disabled={isSubmitting}
+            >
+              {isSubmitting && <Loader2 size={14} className="ds-spin" />}
+              <span>Create Project</span>
             </button>
           </div>
         </form>

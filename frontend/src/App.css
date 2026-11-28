@@ -1592,3 +1592,144 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Phase 2: AsyncState, Auth, Task error/failed/cancelled, Mock Notice */
+.ds-async-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px 20px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-medium);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ds-async-error {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.05);
+}
+
+.ds-async-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-violet-soft);
+  color: var(--accent-violet-bright);
+}
+
+.ds-async-error .ds-async-icon {
+  background: var(--status-warning-soft);
+  color: var(--status-warning);
+}
+
+.ds-async-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 440px;
+}
+
+.ds-async-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ds-async-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.ds-async-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ds-spin {
+  animation: ds-spin 1s linear infinite;
+}
+
+@keyframes ds-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ds-auth-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 0 22px;
+  margin-top: 12px;
+}
+
+.ds-form-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 0.82rem;
+}
+
+.ds-task-error-msg {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.08);
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+
+.ds-badge-task-failed {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.32);
+}
+
+.ds-badge-task-cancelled {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.ds-mock-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ds-mock-banner,
+.ds-unavailable-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  background: rgba(251, 191, 36, 0.06);
+  color: var(--status-warning);
+  font-size: 0.8rem;
+}
+
+.ds-unavailable-notice {
+  justify-content: flex-start;
+}
+
+.ds-eyebrow-pill.is-offline {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.32);
+}

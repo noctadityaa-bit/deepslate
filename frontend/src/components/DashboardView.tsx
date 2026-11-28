@@ -6,10 +6,14 @@ import {
   FolderGit2,
   GitCommitHorizontal,
   ListChecks,
+  ListPlus,
+  LogIn,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import type { HealthData, UserResponse } from '../types/contracts';
 import type {
   ActivityEvent,
   Agent,
@@ -19,6 +23,7 @@ import type {
 } from '../types/dashboard';
 import { ActivityFeed } from './ActivityFeed';
 import { AgentCard } from './AgentCard';
+import { AsyncState } from './AsyncState';
 import { ProjectCard } from './ProjectCard';
 import { SectionHeader } from './SectionHeader';
 import { StatCard } from './StatCard';
@@ -26,34 +31,88 @@ import { TaskProgressCard } from './TaskProgressCard';
 
 interface DashboardViewProps {
   developerName: string;
+  user: UserResponse | null;
+  isAuthenticated: boolean;
+  health: HealthData | null;
+  healthLoading: boolean;
+  healthError: string | null;
   projects: Project[];
-  agents: Agent[];
+  projectsTotal: number;
+  projectsLoading: boolean;
+  projectsError: string | null;
   tasks: WorkspaceTask[];
+  tasksLoading: boolean;
+  tasksMutating: boolean;
+  tasksError: string | null;
   activities: ActivityEvent[];
+  agents: Agent[];
+  onOpenAuth: () => void;
   onOpenNewProject: () => void;
+  onOpenNewTask: () => void;
+  onRetryHealth: () => void;
+  onRetryProjects: () => void;
+  onRetryTasks: () => void;
+  onDeleteProject: (projectId: string) => void;
+  onCancelTask: (taskId: string) => void;
+  onRetryTask: (taskId: string) => void;
   onNavigate: (section: NavSection) => void;
   onToggleAgent: (agentId: string) => void;
-  onAdvanceTask: (taskId: string) => void;
 }
 
 export const DashboardView: FC<DashboardViewProps> = ({
   developerName,
+  user,
+  isAuthenticated,
+  health,
+  healthLoading,
+  healthError,
   projects,
-  agents,
+  projectsTotal,
+  projectsLoading,
+  projectsError,
   tasks,
+  tasksLoading,
+  tasksMutating,
+  tasksError,
   activities,
+  agents,
+  onOpenAuth,
   onOpenNewProject,
+  onOpenNewTask,
+  onRetryHealth,
+  onRetryProjects,
+  onRetryTasks,
+  onDeleteProject,
+  onCancelTask,
+  onRetryTask,
   onNavigate,
   onToggleAgent,
-  onAdvanceTask,
 }) => {
-  const runningAgentsCount = agents.filter(
-    (agent) => agent.status === 'running' || agent.status === 'reviewing',
-  ).length;
-  const totalCommits = projects.reduce((sum, p) => sum + p.commitsToday, 0);
   const completedTasks = tasks.filter(
     (task) => task.status === 'completed',
   ).length;
+  const activeTasks = tasks.filter(
+    (task) =>
+      task.status === 'in_progress' ||
+      task.status === 'verifying' ||
+      task.status === 'queued',
+  ).length;
+
+  const welcomeName = user ? user.email.split('@')[0] : developerName;
+  const healthLabel = healthLoading
+    ? 'Checking...'
+    : healthError
+      ? 'Offline'
+      : health?.status === 'ok'
+        ? 'Healthy'
+        : health?.status ?? 'Unknown';
+  const healthDelta = healthLoading
+    ? 'Polling /api/v1/health'
+    : healthError
+      ? 'Backend unreachable'
+      : health
+        ? `DB: ${health.database} · Docker: ${health.docker}`
+        : '—';
 
   return (
     <div className="ds-dashboard">
@@ -62,134 +121,293 @@ export const DashboardView: FC<DashboardViewProps> = ({
           <div className="ds-eyebrow">
             <Terminal size={13} />
             <span>DEEPSLATE CONTROL PLANE</span>
-            <span className="ds-eyebrow-pill">Mock Workspace</span>
+            <span
+              className={`ds-eyebrow-pill ${healthError ? 'is-offline' : ''}`}
+            >
+              {healthError
+                ? 'Backend Offline'
+                : health
+                  ? `Live API v${health.version}`
+                  : 'Connecting...'}
+            </span>
           </div>
           <h1 className="ds-welcome-title">
-            Welcome back, <span>{developerName}</span>
+            Welcome back, <span>{welcomeName}</span>
           </h1>
           <p className="ds-welcome-subtitle">
-            Monitor active repositories, track autonomous agent execution, and
-            inspect real-time task progress across your local cluster.
+            Monitor real backend projects, queue autonomous tasks, and inspect
+            persisted task execution events across your DEEPSLATE runtime.
           </p>
         </div>
 
         <div className="ds-welcome-actions">
-          <button
-            type="button"
-            className="ds-btn ds-btn-primary"
-            onClick={onOpenNewProject}
-          >
-            <Plus size={16} />
-            <span>New Project</span>
-          </button>
+          {!isAuthenticated ? (
+            <button
+              type="button"
+              className="ds-btn ds-btn-primary"
+              onClick={onOpenAuth}
+            >
+              <LogIn size={16} />
+              <span>Sign In</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ds-btn ds-btn-ghost"
+                onClick={onOpenNewTask}
+                disabled={projects.length === 0}
+                title={
+                  projects.length === 0
+                    ? 'Create a project first'
+                    : 'Queue a new task'
+                }
+              >
+                <ListPlus size={16} />
+                <span>New Task</span>
+              </button>
+              <button
+                type="button"
+                className="ds-btn ds-btn-primary"
+                onClick={onOpenNewProject}
+              >
+                <Plus size={16} />
+                <span>New Project</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
       <section className="ds-stats-grid" aria-label="Workspace overview">
         <StatCard
           label="Active Projects"
-          value={projects.length}
-          delta="+1 this week"
+          value={isAuthenticated ? projectsTotal : '—'}
+          delta={
+            isAuthenticated
+              ? `${projects.length} loaded from API`
+              : 'Sign in to load projects'
+          }
           icon={FolderGit2}
           accent="violet"
         />
         <StatCard
           label="Active Agents"
-          value={runningAgentsCount}
-          delta={`${agents.length} total online`}
+          value="Unavailable"
+          delta="Agent API not implemented"
           icon={Bot}
           accent="blue"
         />
         <StatCard
           label="Tasks Completed"
-          value={`${completedTasks}/${tasks.length}`}
-          delta={`${totalCommits} commits today`}
+          value={isAuthenticated ? `${completedTasks}/${tasks.length}` : '—'}
+          delta={
+            isAuthenticated
+              ? `${activeTasks} active or queued`
+              : 'Sign in to load tasks'
+          }
           icon={GitCommitHorizontal}
           accent="violet"
         />
         <StatCard
           label="Sandbox Health"
-          value="99.8%"
-          delta="0 policy blocks"
+          value={healthLabel}
+          delta={healthDelta}
           icon={ShieldCheck}
           accent="blue"
         />
       </section>
 
+      {healthError && (
+        <AsyncState
+          variant="error"
+          title="Backend Health Check Failed"
+          description={healthError}
+          onRetry={onRetryHealth}
+        />
+      )}
+
       <section className="ds-section" aria-label="Recent Projects">
         <SectionHeader
           title="Recent Projects"
-          subtitle="Workspaces synced with local DEEPSLATE runtime"
+          subtitle="Workspaces synced with /api/v1/projects"
           icon={FolderGit2}
-          count={projects.length}
+          count={isAuthenticated ? projectsTotal : undefined}
           action={
-            <button
-              type="button"
-              className="ds-link-btn"
-              onClick={() => onNavigate('projects')}
-            >
-              <span>View all</span>
-              <ArrowUpRight size={14} />
-            </button>
+            isAuthenticated ? (
+              <button
+                type="button"
+                className="ds-link-btn"
+                onClick={() => onNavigate('projects')}
+              >
+                <span>View all</span>
+                <ArrowUpRight size={14} />
+              </button>
+            ) : undefined
           }
         />
-        <div className="ds-projects-grid">
-          {projects.slice(0, 4).map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              onSelect={() => onNavigate('projects')}
-            />
-          ))}
-        </div>
+
+        {!isAuthenticated ? (
+          <AsyncState
+            variant="unauthenticated"
+            title="Authentication Required"
+            description="Sign in or register to view and create projects on the backend."
+            actionLabel="Sign In / Register"
+            onAction={onOpenAuth}
+          />
+        ) : projectsLoading ? (
+          <AsyncState
+            variant="loading"
+            title="Loading projects..."
+            description="Fetching your workspaces from /api/v1/projects"
+          />
+        ) : projectsError ? (
+          <AsyncState
+            variant="error"
+            title="Could not load projects"
+            description={projectsError}
+            onRetry={onRetryProjects}
+          />
+        ) : projects.length === 0 ? (
+          <AsyncState
+            variant="empty"
+            title="No projects yet"
+            description="Create your first DEEPSLATE project workspace to get started."
+            actionLabel="New Project"
+            onAction={onOpenNewProject}
+          />
+        ) : (
+          <div className="ds-projects-grid">
+            {projects.slice(0, 4).map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onSelect={() => onNavigate('projects')}
+                onDelete={onDeleteProject}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="ds-section" aria-label="Task Progress">
         <SectionHeader
           title="Task Progress"
-          subtitle="Live execution milestones across active agent workflows"
+          subtitle="Live task status from /api/v1/tasks (polling; WebSocket unavailable)"
           icon={ListChecks}
-          count={tasks.length}
+          count={isAuthenticated ? tasks.length : undefined}
+          action={
+            isAuthenticated ? (
+              <button
+                type="button"
+                className="ds-link-btn"
+                onClick={onRetryTasks}
+                disabled={tasksLoading}
+              >
+                <RefreshCw size={13} />
+                <span>Refresh</span>
+              </button>
+            ) : undefined
+          }
         />
-        <div className="ds-tasks-grid">
-          {tasks.map((task) => (
-            <TaskProgressCard
-              key={task.id}
-              task={task}
-              onAdvanceTask={onAdvanceTask}
-            />
-          ))}
-        </div>
+
+        {!isAuthenticated ? (
+          <AsyncState
+            variant="unauthenticated"
+            title="Sign in to view tasks"
+            description="Task execution history and controls require an authenticated session."
+            actionLabel="Sign In"
+            onAction={onOpenAuth}
+          />
+        ) : tasksLoading ? (
+          <AsyncState
+            variant="loading"
+            title="Loading tasks..."
+            description="Fetching queued and active tasks from /api/v1/tasks"
+          />
+        ) : tasksError ? (
+          <AsyncState
+            variant="error"
+            title="Could not load tasks"
+            description={tasksError}
+            onRetry={onRetryTasks}
+          />
+        ) : tasks.length === 0 ? (
+          <AsyncState
+            variant="empty"
+            title="No tasks queued"
+            description={
+              projects.length > 0
+                ? 'Queue a task on any project to track execution progress here.'
+                : 'Create a project first, then queue a task.'
+            }
+            actionLabel={projects.length > 0 ? 'Queue Task' : undefined}
+            onAction={projects.length > 0 ? onOpenNewTask : undefined}
+          />
+        ) : (
+          <div className="ds-tasks-grid">
+            {tasks.map((task) => (
+              <TaskProgressCard
+                key={task.id}
+                task={task}
+                isMutating={tasksMutating}
+                onCancelTask={onCancelTask}
+                onRetryTask={onRetryTask}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="ds-section" aria-label="Agent Activity">
         <SectionHeader
-          title="Agent Activity"
-          subtitle="Running agents and real-time workspace event stream"
+          title="Agent Activity & Events"
+          subtitle="Task events from /api/v1/tasks/{id}/events · Agent fleet API not yet implemented"
           icon={Activity}
-          count={agents.length}
           action={
             <button
               type="button"
               className="ds-link-btn"
               onClick={() => onNavigate('agents')}
             >
-              <span>Manage agents</span>
+              <span>View agents (mock)</span>
               <ArrowUpRight size={14} />
             </button>
           }
         />
+
         <div className="ds-lower-grid">
-          <div className="ds-agents-grid">
-            {agents.map((agent) => (
-              <AgentCard
-                key={agent.id}
-                agent={agent}
-                onToggleStatus={onToggleAgent}
-              />
-            ))}
+          <div className="ds-mock-panel">
+            <div className="ds-mock-banner">
+              <span>Agent Fleet — Mock Preview</span>
+              <span className="ds-chip">API Unavailable</span>
+            </div>
+            <div className="ds-agents-grid">
+              {agents.map((agent) => (
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  onToggleStatus={onToggleAgent}
+                />
+              ))}
+            </div>
           </div>
-          <ActivityFeed events={activities} />
+
+          {!isAuthenticated ? (
+            <AsyncState
+              variant="unauthenticated"
+              title="Task Events Locked"
+              description="Sign in to inspect persisted task events."
+            />
+          ) : activities.length === 0 ? (
+            <AsyncState
+              variant="empty"
+              title="No task events yet"
+              description="Persisted events from /api/v1/tasks/{task_id}/events will appear here once a task runs."
+            />
+          ) : (
+            <ActivityFeed events={activities} />
+          )}
         </div>
       </section>
     </div>
