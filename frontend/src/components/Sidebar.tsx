@@ -27,8 +27,6 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   projectCount: number | null;
-  developerName: string;
-  roleTitle: string;
   user: UserResponse | null;
   health: HealthData | null;
   healthLoading: boolean;
@@ -44,8 +42,6 @@ export const Sidebar: FC<SidebarProps> = ({
   isOpen,
   onClose,
   projectCount,
-  developerName,
-  roleTitle,
   user,
   health,
   healthLoading,
@@ -66,7 +62,7 @@ export const Sidebar: FC<SidebarProps> = ({
       id: 'agents',
       label: 'Agents',
       icon: Bot,
-      badge: 'Mock',
+      badge: 'N/A',
     },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -76,8 +72,8 @@ export const Sidebar: FC<SidebarProps> = ({
     onClose();
   };
 
-  const displayName = user ? user.email.split('@')[0] : developerName;
-  const displayRole = user ? user.email : roleTitle;
+  const displayName = user ? user.email.split('@')[0] : 'Guest';
+  const displayRole = user ? user.email : 'Not signed in';
 
   return (
     <>

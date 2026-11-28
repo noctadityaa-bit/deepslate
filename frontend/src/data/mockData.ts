@@ -193,7 +193,7 @@ export const INITIAL_ACTIVITIES: ActivityEvent[] = [
     type: 'commit',
     title: 'Pushed 3 commits to feat/incremental-ast',
     description: 'Reduced symbol-lookup latency by 34% on large monorepos.',
-    actor: 'Aditya',
+    actor: 'Developer',
     projectName: 'deepslate-core',
     timestamp: '24m ago',
     status: 'success',
@@ -221,8 +221,8 @@ export const INITIAL_ACTIVITIES: ActivityEvent[] = [
 ];
 
 export const INITIAL_SETTINGS: WorkspaceSettings = {
-  developerName: 'Aditya',
-  roleTitle: 'Frontend Developer',
+  developerName: '',
+  roleTitle: 'Developer',
   defaultBranch: 'main',
   autoAssignAgents: true,
   sandboxIsolation: true,

@@ -126,8 +126,6 @@ function App() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         projectCount={auth.isAuthenticated ? projectsState.total : null}
-        developerName={settings.developerName}
-        roleTitle={settings.roleTitle}
         user={auth.user}
         health={healthState.health}
         healthLoading={healthState.isLoading}
@@ -175,7 +173,6 @@ function App() {
         <main className="ds-main-content">
           {activeSection === 'dashboard' && (
             <DashboardView
-              developerName={settings.developerName}
               user={auth.user}
               isAuthenticated={auth.isAuthenticated}
               health={healthState.health}
@@ -190,7 +187,6 @@ function App() {
               tasksMutating={tasksState.isMutating}
               tasksError={tasksState.error}
               activities={uiActivities}
-              agents={agents}
               onOpenAuth={() => setIsAuthOpen(true)}
               onOpenNewProject={() => setIsNewProjectOpen(true)}
               onOpenNewTask={() => setIsNewTaskOpen(true)}
@@ -201,7 +197,6 @@ function App() {
               onCancelTask={(id) => void tasksState.cancelTask(id)}
               onRetryTask={(id) => void tasksState.retryTask(id)}
               onNavigate={setActiveSection}
-              onToggleAgent={handleToggleAgent}
             />
           )}
 
@@ -219,7 +214,12 @@ function App() {
           )}
 
           {activeSection === 'agents' && (
-            <AgentsView agents={agents} onToggleAgent={handleToggleAgent} />
+            <AgentsView
+              isAuthenticated={auth.isAuthenticated}
+              agents={agents}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onToggleAgent={handleToggleAgent}
+            />
           )}
 
           {activeSection === 'settings' && (
