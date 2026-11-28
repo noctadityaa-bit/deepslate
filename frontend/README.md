@@ -1,75 +1,47 @@
-# React + TypeScript + Vite
+# DEEPSLATE Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite control plane UI for DEEPSLATE.
 
-Currently, two official plugins are available:
+## Implemented Backend Integrations
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Health:** `GET /api/v1/health` (public runtime, database, and Docker status)
+- **Authentication:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` (JWT stored in `localStorage`)
+- **Projects:** `GET /api/v1/projects`, `POST /api/v1/projects`, `PATCH /api/v1/projects/{project_id}`, `DELETE /api/v1/projects/{project_id}`
+- **Tasks & Events:** `GET /api/v1/tasks`, `POST /api/v1/projects/{project_id}/tasks`, `POST /api/v1/tasks/{task_id}/cancel`, `POST /api/v1/tasks/{task_id}/retry`, `GET /api/v1/tasks/{task_id}/events` (with 5-second polling while tasks are active)
 
-## React Compiler
+## Unavailable / Pending Backend Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The following features are documented in `../docs/API_CONTRACTS.md` but are not yet implemented on the backend and are clearly marked as unavailable in the UI:
 
-## Expanding the ESLint configuration
+- Agent Fleet (`/api/v1/tasks/{task_id}/agents`) — labelled unavailable (optional dev-only `DEMO / MOCK DATA` preview toggle)
+- Project File Explorer & Content Viewer (`/api/v1/projects/{project_id}/files*`)
+- Execution Logs & Test Results (`/api/v1/tasks/{task_id}/logs`, `/tests`)
+- Task Approvals & Artifacts (`/api/v1/tasks/{task_id}/approvals*`, `/artifacts*`)
+- Live WebSocket Streaming (`/ws/tasks/{task_id}`)
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Environment Variables
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Copy `.env.example` to `.env.local` for local development:
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```env
+VITE_API_BASE_URL=http://localhost:8000/api/v1
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+In production builds (e.g., Vercel), `VITE_API_BASE_URL` **must** be configured to your public HTTPS FastAPI backend URL (`https://<backend-host>/api/v1`), and the backend's `CORS_ORIGINS` must allow your Vercel preview and production origins.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Local Development & Verification
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev
+npm run lint
+npm run build
 ```
+
+## Vercel Deployment Settings
+
+- **Root Directory:** `frontend`
+- **Framework Preset:** `Vite`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **SPA Routing:** Configured in `vercel.json`

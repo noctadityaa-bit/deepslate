@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { FC, FormEvent } from 'react';
-import { FolderPlus, Loader2, X } from 'lucide-react';
+import { FolderPlus, Loader2, Pencil, X } from 'lucide-react';
+import type { Project } from '../types/dashboard';
 
 interface NewProjectModalProps {
   isOpen: boolean;
   isSubmitting: boolean;
   error: string | null;
+  initialProject?: Project | null;
   onClose: () => void;
   onCreate: (payload: {
     name: string;
@@ -17,11 +19,18 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
   isOpen,
   isSubmitting,
   error,
+  initialProject = null,
   onClose,
   onCreate,
 }) => {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const isEditing = Boolean(initialProject);
+  const [name, setName] = useState(initialProject?.name ?? '');
+  const [description, setDescription] = useState(
+    initialProject?.description &&
+      initialProject.description !== 'No description provided.'
+      ? initialProject.description
+      : '',
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,14 +74,16 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
         <div className="ds-modal-header">
           <div className="ds-modal-title-wrap">
             <span className="ds-section-icon-wrap">
-              <FolderPlus size={16} />
+              {isEditing ? <Pencil size={16} /> : <FolderPlus size={16} />}
             </span>
             <div>
               <h2 id="new-project-title" className="ds-modal-title">
-                Create New Project
+                {isEditing ? 'Edit Project' : 'Create New Project'}
               </h2>
               <p className="ds-modal-subtitle">
-                Provision a new project workspace on the DEEPSLATE backend
+                {isEditing
+                  ? 'Update project details via PATCH /api/v1/projects/{id}'
+                  : 'Provision a new project workspace on the DEEPSLATE backend'}
               </p>
             </div>
           </div>
@@ -131,7 +142,7 @@ export const NewProjectModal: FC<NewProjectModalProps> = ({
               disabled={isSubmitting}
             >
               {isSubmitting && <Loader2 size={14} className="ds-spin" />}
-              <span>Create Project</span>
+              <span>{isEditing ? 'Save Changes' : 'Create Project'}</span>
             </button>
           </div>
         </form>

@@ -22,6 +22,7 @@ import {
 import type {
   Agent,
   NavSection,
+  Project,
   WorkspaceSettings,
 } from './types/dashboard';
 import './App.css';
@@ -30,6 +31,7 @@ function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
@@ -74,10 +76,17 @@ function App() {
     [tasksState.events, tasksState.tasks, projectNameById],
   );
 
-  const handleCreateProject = async (payload: {
+  const handleSaveProject = async (payload: {
     name: string;
     description?: string | null;
   }): Promise<boolean> => {
+    if (editingProject) {
+      const updated = await projectsState.updateProject(
+        editingProject.id,
+        payload,
+      );
+      return updated !== null;
+    }
     const created = await projectsState.createProject(payload);
     return created !== null;
   };
@@ -126,8 +135,6 @@ function App() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         projectCount={auth.isAuthenticated ? projectsState.total : null}
-        developerName={settings.developerName}
-        roleTitle={settings.roleTitle}
         user={auth.user}
         health={healthState.health}
         healthLoading={healthState.isLoading}
@@ -175,7 +182,6 @@ function App() {
         <main className="ds-main-content">
           {activeSection === 'dashboard' && (
             <DashboardView
-              developerName={settings.developerName}
               user={auth.user}
               isAuthenticated={auth.isAuthenticated}
               health={healthState.health}
@@ -186,22 +192,24 @@ function App() {
               projectsLoading={projectsState.isLoading}
               projectsError={projectsState.error}
               tasks={uiTasks}
+              selectedTaskId={tasksState.selectedTaskId}
               tasksLoading={tasksState.isLoading}
               tasksMutating={tasksState.isMutating}
+              isPolling={tasksState.isPolling}
               tasksError={tasksState.error}
               activities={uiActivities}
-              agents={agents}
               onOpenAuth={() => setIsAuthOpen(true)}
               onOpenNewProject={() => setIsNewProjectOpen(true)}
               onOpenNewTask={() => setIsNewTaskOpen(true)}
               onRetryHealth={() => void healthState.refresh()}
               onRetryProjects={() => void projectsState.refresh()}
               onRetryTasks={() => void tasksState.refresh()}
+              onSelectTask={tasksState.selectTask}
+              onEditProject={(project) => setEditingProject(project)}
               onDeleteProject={(id) => void handleDeleteProject(id)}
               onCancelTask={(id) => void tasksState.cancelTask(id)}
               onRetryTask={(id) => void tasksState.retryTask(id)}
               onNavigate={setActiveSection}
-              onToggleAgent={handleToggleAgent}
             />
           )}
 
@@ -214,12 +222,18 @@ function App() {
               onRetry={() => void projectsState.refresh()}
               onOpenAuth={() => setIsAuthOpen(true)}
               onOpenNewProject={() => setIsNewProjectOpen(true)}
+              onEditProject={(project) => setEditingProject(project)}
               onDeleteProject={(id) => void handleDeleteProject(id)}
             />
           )}
 
           {activeSection === 'agents' && (
-            <AgentsView agents={agents} onToggleAgent={handleToggleAgent} />
+            <AgentsView
+              isAuthenticated={auth.isAuthenticated}
+              agents={agents}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onToggleAgent={handleToggleAgent}
+            />
           )}
 
           {activeSection === 'settings' && (
@@ -242,11 +256,16 @@ function App() {
       />
 
       <NewProjectModal
-        isOpen={isNewProjectOpen}
+        key={editingProject?.id ?? 'new'}
+        isOpen={isNewProjectOpen || Boolean(editingProject)}
         isSubmitting={projectsState.isMutating}
         error={projectsState.error}
-        onClose={() => setIsNewProjectOpen(false)}
-        onCreate={handleCreateProject}
+        initialProject={editingProject}
+        onClose={() => {
+          setIsNewProjectOpen(false);
+          setEditingProject(null);
+        }}
+        onCreate={handleSaveProject}
       />
 
       <NewTaskModal

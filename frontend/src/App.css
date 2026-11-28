@@ -1733,3 +1733,18 @@
   color: #fca5a5;
   border-color: rgba(239, 68, 68, 0.32);
 }
+
+.ds-task-card {
+  cursor: pointer;
+}
+
+.ds-task-card.is-selected {
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.25);
+}
+
+.ds-project-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

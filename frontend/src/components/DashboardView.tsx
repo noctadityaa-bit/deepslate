@@ -16,13 +16,11 @@ import {
 import type { HealthData, UserResponse } from '../types/contracts';
 import type {
   ActivityEvent,
-  Agent,
   NavSection,
   Project,
   WorkspaceTask,
 } from '../types/dashboard';
 import { ActivityFeed } from './ActivityFeed';
-import { AgentCard } from './AgentCard';
 import { AsyncState } from './AsyncState';
 import { ProjectCard } from './ProjectCard';
 import { SectionHeader } from './SectionHeader';
@@ -30,7 +28,6 @@ import { StatCard } from './StatCard';
 import { TaskProgressCard } from './TaskProgressCard';
 
 interface DashboardViewProps {
-  developerName: string;
   user: UserResponse | null;
   isAuthenticated: boolean;
   health: HealthData | null;
@@ -41,26 +38,27 @@ interface DashboardViewProps {
   projectsLoading: boolean;
   projectsError: string | null;
   tasks: WorkspaceTask[];
+  selectedTaskId: string | null;
   tasksLoading: boolean;
   tasksMutating: boolean;
+  isPolling: boolean;
   tasksError: string | null;
   activities: ActivityEvent[];
-  agents: Agent[];
   onOpenAuth: () => void;
   onOpenNewProject: () => void;
   onOpenNewTask: () => void;
   onRetryHealth: () => void;
   onRetryProjects: () => void;
   onRetryTasks: () => void;
+  onSelectTask: (taskId: string) => void;
+  onEditProject: (project: Project) => void;
   onDeleteProject: (projectId: string) => void;
   onCancelTask: (taskId: string) => void;
   onRetryTask: (taskId: string) => void;
   onNavigate: (section: NavSection) => void;
-  onToggleAgent: (agentId: string) => void;
 }
 
 export const DashboardView: FC<DashboardViewProps> = ({
-  developerName,
   user,
   isAuthenticated,
   health,
@@ -71,22 +69,24 @@ export const DashboardView: FC<DashboardViewProps> = ({
   projectsLoading,
   projectsError,
   tasks,
+  selectedTaskId,
   tasksLoading,
   tasksMutating,
+  isPolling,
   tasksError,
   activities,
-  agents,
   onOpenAuth,
   onOpenNewProject,
   onOpenNewTask,
   onRetryHealth,
   onRetryProjects,
   onRetryTasks,
+  onSelectTask,
+  onEditProject,
   onDeleteProject,
   onCancelTask,
   onRetryTask,
   onNavigate,
-  onToggleAgent,
 }) => {
   const completedTasks = tasks.filter(
     (task) => task.status === 'completed',
@@ -98,7 +98,7 @@ export const DashboardView: FC<DashboardViewProps> = ({
       task.status === 'queued',
   ).length;
 
-  const welcomeName = user ? user.email.split('@')[0] : developerName;
+  const actualUserName = user ? user.email.split('@')[0] : null;
   const healthLabel = healthLoading
     ? 'Checking...'
     : healthError
@@ -132,7 +132,15 @@ export const DashboardView: FC<DashboardViewProps> = ({
             </span>
           </div>
           <h1 className="ds-welcome-title">
-            Welcome back, <span>{welcomeName}</span>
+            {isAuthenticated && actualUserName ? (
+              <>
+                Welcome back, <span>{actualUserName}</span>
+              </>
+            ) : (
+              <>
+                Welcome to <span>DEEPSLATE</span>
+              </>
+            )}
           </h1>
           <p className="ds-welcome-subtitle">
             Monitor real backend projects, queue autonomous tasks, and inspect
@@ -283,6 +291,7 @@ export const DashboardView: FC<DashboardViewProps> = ({
                 key={project.id}
                 project={project}
                 onSelect={() => onNavigate('projects')}
+                onEdit={onEditProject}
                 onDelete={onDeleteProject}
               />
             ))}
@@ -293,7 +302,11 @@ export const DashboardView: FC<DashboardViewProps> = ({
       <section className="ds-section" aria-label="Task Progress">
         <SectionHeader
           title="Task Progress"
-          subtitle="Live task status from /api/v1/tasks (polling; WebSocket unavailable)"
+          subtitle={
+            isPolling
+              ? 'Live task status from /api/v1/tasks (auto-polling every 5s; WebSocket unavailable)'
+              : 'Live task status from /api/v1/tasks (click a task to inspect its events)'
+          }
           icon={ListChecks}
           count={isAuthenticated ? tasks.length : undefined}
           action={
@@ -350,7 +363,9 @@ export const DashboardView: FC<DashboardViewProps> = ({
               <TaskProgressCard
                 key={task.id}
                 task={task}
+                isSelected={task.id === selectedTaskId}
                 isMutating={tasksMutating}
+                onSelectTask={onSelectTask}
                 onCancelTask={onCancelTask}
                 onRetryTask={onRetryTask}
               />
@@ -362,53 +377,51 @@ export const DashboardView: FC<DashboardViewProps> = ({
       <section className="ds-section" aria-label="Agent Activity">
         <SectionHeader
           title="Agent Activity & Events"
-          subtitle="Task events from /api/v1/tasks/{id}/events · Agent fleet API not yet implemented"
+          subtitle="Task events from /api/v1/tasks/{id}/events · Agent Fleet API not implemented"
           icon={Activity}
           action={
-            <button
-              type="button"
-              className="ds-link-btn"
-              onClick={() => onNavigate('agents')}
-            >
-              <span>View agents (mock)</span>
-              <ArrowUpRight size={14} />
-            </button>
+            isAuthenticated ? (
+              <button
+                type="button"
+                className="ds-link-btn"
+                onClick={() => onNavigate('agents')}
+              >
+                <span>Agent Fleet</span>
+                <ArrowUpRight size={14} />
+              </button>
+            ) : undefined
           }
         />
 
-        <div className="ds-lower-grid">
-          <div className="ds-mock-panel">
-            <div className="ds-mock-banner">
-              <span>Agent Fleet — Mock Preview</span>
-              <span className="ds-chip">API Unavailable</span>
-            </div>
-            <div className="ds-agents-grid">
-              {agents.map((agent) => (
-                <AgentCard
-                  key={agent.id}
-                  agent={agent}
-                  onToggleStatus={onToggleAgent}
-                />
-              ))}
-            </div>
-          </div>
-
-          {!isAuthenticated ? (
-            <AsyncState
-              variant="unauthenticated"
-              title="Task Events Locked"
-              description="Sign in to inspect persisted task events."
-            />
-          ) : activities.length === 0 ? (
+        {!isAuthenticated ? (
+          <AsyncState
+            variant="unauthenticated"
+            title="Sign in to view Agent Activity & Events"
+            description="Authentication is required to inspect task events and agent execution status."
+            actionLabel="Sign In"
+            onAction={onOpenAuth}
+          />
+        ) : (
+          <div className="ds-lower-grid">
             <AsyncState
               variant="empty"
-              title="No task events yet"
-              description="Persisted events from /api/v1/tasks/{task_id}/events will appear here once a task runs."
+              title="Agent Fleet API unavailable"
+              description="Backend endpoint /api/v1/tasks/{task_id}/agents is not implemented yet. Live agent runs will appear here once available."
+              actionLabel="Open Agent Fleet"
+              onAction={() => onNavigate('agents')}
             />
-          ) : (
-            <ActivityFeed events={activities} />
-          )}
-        </div>
+
+            {activities.length === 0 ? (
+              <AsyncState
+                variant="empty"
+                title="No task events yet"
+                description="Persisted events from /api/v1/tasks/{task_id}/events will appear here once a task runs."
+              />
+            ) : (
+              <ActivityFeed events={activities} />
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

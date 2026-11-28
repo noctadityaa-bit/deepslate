@@ -4,10 +4,12 @@ import {
   createProject as apiCreateProject,
   deleteProject as apiDeleteProject,
   fetchProjects,
+  updateProject as apiUpdateProject,
 } from '../api';
 import type {
   CreateProjectRequest,
   ProjectResponse,
+  UpdateProjectRequest,
 } from '../types/contracts';
 
 export interface UseProjectsResult {
@@ -19,6 +21,10 @@ export interface UseProjectsResult {
   refresh: () => Promise<void>;
   createProject: (
     payload: CreateProjectRequest,
+  ) => Promise<ProjectResponse | null>;
+  updateProject: (
+    projectId: string,
+    payload: UpdateProjectRequest,
   ) => Promise<ProjectResponse | null>;
   deleteProject: (projectId: string) => Promise<boolean>;
 }
@@ -85,6 +91,33 @@ export function useProjects(isAuthenticated: boolean): UseProjectsResult {
     [],
   );
 
+  const updateProject = useCallback(
+    async (
+      projectId: string,
+      payload: UpdateProjectRequest,
+    ): Promise<ProjectResponse | null> => {
+      setIsMutating(true);
+      setError(null);
+      try {
+        const updated = await apiUpdateProject(projectId, payload);
+        setProjects((prev) =>
+          prev.map((p) => (p.id === projectId ? updated : p)),
+        );
+        return updated;
+      } catch (err) {
+        setError(
+          err instanceof ApiClientError
+            ? err.message
+            : 'Failed to update project',
+        );
+        return null;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [],
+  );
+
   const deleteProject = useCallback(
     async (projectId: string): Promise<boolean> => {
       setIsMutating(true);
@@ -116,6 +149,7 @@ export function useProjects(isAuthenticated: boolean): UseProjectsResult {
     error,
     refresh,
     createProject,
+    updateProject,
     deleteProject,
   };
 }
