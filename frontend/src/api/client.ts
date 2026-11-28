@@ -1,9 +1,10 @@
 import type { ApiErrorResponse, ApiSuccessResponse } from '../types/contracts';
 
-const DEFAULT_API_BASE_URL = 'http://172.25.165.82:8000/api/v1';
+const DEV_FALLBACK_API_BASE_URL = 'http://localhost:8000/api/v1';
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? DEV_FALLBACK_API_BASE_URL : '')
 ).replace(/\/+$/, '');
 
 const TOKEN_STORAGE_KEY = 'deepslate_access_token';
@@ -68,6 +69,14 @@ export async function apiRequest<T>(
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
+  }
+
+  if (!API_BASE_URL) {
+    throw new ApiClientError(
+      'VITE_API_BASE_URL is not configured for this deployment.',
+      0,
+      'CONFIG_ERROR',
+    );
   }
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
